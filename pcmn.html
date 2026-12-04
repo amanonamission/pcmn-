@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Santa Pac-Man - North Pole Maze</title>
+    <style>
+        /* Retro Arcade Typography & Reset */
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body {
+            background: radial-gradient(circle at top, #182c4a 0%, #09101d 85%);
+            color: #ffffff;
+            font-family: 'Press Start 2P', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 100vh;
+            padding: 8px;
+            overflow-x: hidden;
+        }
+
+        /* Main Holiday Arcade Cabinet */
+        #arcade-cabinet {
+            width: 100%;
+            max-width: 640px;
+            background: #0d1626;
+            border: 3px solid #e62e2d;
+            border-radius: 14px;
+            box-shadow: 0 0 28px rgba(230, 46, 45, 0.35), inset 0 0 18px rgba(56, 214, 118, 0.2);
+            padding: 10px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Top Arcade HUD */
+        .hud-header {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #1f3557;
+            margin-bottom: 8px;
+        }
+
+        .game-title {
+            color: #ff4747;
+            font-size: clamp(10px, 2.5vw, 15px);
+            text-shadow: 2px 2px #27ae60;
+            letter-spacing: 0.5px;
+        }
+
+        .hud-stats {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: clamp(8px, 2vw, 10.5px);
+        }
+
+        .stat-snow {
+            color: #7ee8fa;
+        }
+
+        .stat-lives {
+            color: #ff5e5e;
+        }
+
+        .btn-mini {
+            background: #142238;
+            color: #ffd166;
+            border: 2px solid #ffd166;
+            border-radius: 6px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            padding: 5px 8px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-mini:hover, .btn-mini:active {
+            background: #ffd166;
+            color: #0d1626;
+        }
+
+        /* Playfield Canvas Wrapper */
+        #canvas-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 19 / 17;
+            background: #070d17;
+            border: 2px solid #38b6ff;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Bottom Coordinate Vault Bar */
+        .coord-bar {
+            width: 100%;
+            margin-top: 8px;
+            padding: 10px 8px;
+            background: #0a1420;
+            border: 2px solid #27ae60;
+            border-radius: 8px;
+            text-align: center;
+            font-size: clamp(10px, 2.5vw, 14px);
+            color: #ffffff;
+            letter-spacing: 1px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .coord-bar.unlocked {
+            transform: scale(1.02);
+            border-color: #ffd166;
+            box-shadow: 0 0 22px rgba(255, 209, 102, 0.55);
+        }
+
+        .coord-label {
+            color: #5ce68a;
+            display: block;
+            font-size: 9px;
+            margin-bottom: 5px;
+        }
+
+        .coord-value {
+            color: #ffd166;
+            text-shadow: 0 0 8px rgba(255, 209, 102, 0.45);
+        }
+
+        /* Collapsible How-To-Play Banner */
+        #instructions-panel {
+            width: 100%;
+            margin-top: 8px;
+            padding: 8px 10px;
+            background: #101d30;
+            border: 1px dashed #38b6ff;
+            border-radius: 6px;
+            font-size: 8.5px;
+            line-height: 1.65;
+            color: #d8e8ff;
+        }
+
+        #instructions-panel.hidden {
+            display: none;
+        }
+
+        /* Mobile / On-Screen D-Pad Controls */
+        .mobile-controls {
+            width: 100%;
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 12px;
+        }
+
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 46px);
+            grid-template-rows: repeat(3, 42px);
+            gap: 4px;
+        }
+
+        .dpad-btn {
+            background: linear-gradient(180deg, #e62e2d 0%, #991716 100%);
+            border: 2px solid #ffffff;
+            border-radius: 8px;
+            color: #ffffff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #4d0808;
+        }
+
+        .dpad-btn:active, .dpad-btn.active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #4d0808;
+            background: #27ae60;
+        }
+
+        .dpad-empty {
+            visibility: hidden;
+        }
+
+        /* Overlays (Start, Victory, Game Over) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(7, 13, 23, 0.92);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            text-align: center;
+            z-index: 20;
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .overlay h2 {
+            font-size: clamp(13px, 3.5vw, 19px);
+            margin-bottom: 12px;
+            line-height: 1.45;
+        }
+
+        .overlay p {
+            font-size: clamp(8.5px, 2.2vw, 11px);
+            line-height: 1.75;
+            margin-bottom: 14px;
+            color: #e8f2ff;
+            max-width: 92%;
+        }
+
+        .final-box {
+            background: #0e2418;
+            border: 2px solid #5ce68a;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+            color: #ffd166;
+            font-size: clamp(11px, 2.8vw, 15px);
+            box-shadow: 0 0 16px rgba(92, 230, 138, 0.4);
+        }
+
+        .btn-arcade {
+            background: linear-gradient(180deg, #e62e2d 0%, #9c1615 100%);
+            color: #ffffff;
+            border: 2px solid #ffd166;
+            border-radius: 8px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(10px, 2.4vw, 12px);
+            padding: 12px 18px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #4f0808;
+            margin: 4px;
+        }
+
+        .btn-arcade:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #4f0808;
+        }
+
+        .btn-copy {
+            background: linear-gradient(180deg, #27ae60 0%, #166b3a 100%);
+            box-shadow: 0 4px 0 #0a361d;
+        }
+
+        #copy-feedback {
+            font-size: 9px;
+            color: #5ce68a;
+            margin-top: 6px;
+            min-height: 12px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="arcade-cabinet">
+    <!-- Top Arcade HUD -->
+    <div class="hud-header">
+        <div class="game-title">SANTA PAC-MAN</div>
+        <div class="hud-stats">
+            <span class="stat-snow" id="hud-snow">FLAKES: 0/0</span>
+            <span class="stat-lives" id="hud-lives">♥♥♥</span>
+            <button class="btn-mini" id="btn-sound" title="Toggle Holiday Audio">SFX: ON</button>
+            <button class="btn-mini" id="btn-help">?</button>
+        </div>
+    </div>
+
+    <!-- Main Maze Canvas -->
+    <div id="canvas-wrapper">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Start Screen Overlay -->
+        <div class="overlay" id="start-overlay">
+            <h2 style="color:#ff4747; text-shadow: 2px 2px #27ae60;">COOL CREW ARCADE<br><span style="color:#ffd166; font-size:0.78em;">NORTH POLE MAZE</span></h2>
+            <p>
+                GUIDE <span style="color:#ffd166;">SANTA PAC-MAN</span> THROUGH THE ICY MAZE TO EAT EVERY <span style="color:#7ee8fa;">SNOWFLAKE</span>!<br><br>
+                CHOMP <span style="color:#ff6b6b;">PEPPERMINT CANDIES</span> TO TURN THE <span style="color:#5ce68a;">GRINCHES</span> INTO FROZEN SNOWMEN!<br><br>
+                CLEAR ALL SNOWFLAKES TO UNLOCK THE FINAL COORDINATES!
+            </p>
+            <button class="btn-arcade" id="btn-start">PLAY HOLIDAY MAZE</button>
+        </div>
+
+        <!-- Victory Screen Overlay -->
+        <div class="overlay hidden" id="victory-overlay">
+            <h2 style="color:#5ce68a; text-shadow: 2px 2px #14522d;">MAZE CLEARED!<br>HAPPY HOLIDAYS!</h2>
+            <p>EVERY SNOWFLAKE COLLECTED! HERE ARE YOUR UNLOCKED GEOCACHE COORDINATES:</p>
+            <div class="final-box" id="victory-coords"></div>
+            <div>
+                <button class="btn-arcade btn-copy" id="btn-copy-coords">COPY COORDINATES</button>
+                <button class="btn-arcade" id="btn-play-again">PLAY AGAIN</button>
+            </div>
+            <div id="copy-feedback"></div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div class="overlay hidden" id="gameover-overlay">
+            <h2 style="color:#ff4747; text-shadow: 2px 2px #4f0808;">CAUGHT IN THE BLIZZARD!</h2>
+            <p>THE HOLIDAY SPIRITS STOPPED SANTA'S RUN BEFORE ALL SNOWFLAKES WERE EATEN!</p>
+            <button class="btn-arcade" id="btn-retry">TRY AGAIN</button>
+        </div>
+    </div>
+
+    <!-- Bottom Coordinate Vault Bar -->
+    <div class="coord-bar" id="coord-bar">
+        <span class="coord-label">FINAL COORDINATES (CLEAR ALL SNOWFLAKES TO UNLOCK):</span>
+        <span class="coord-value" id="coord-display"></span>
+    </div>
+
+    <!-- Collapsible Instructions -->
+    <div id="instructions-panel">
+        <span style="color:#ffd166;">CONTROLS:</span> Steer with <span style="color:#7ee8fa;">Arrow Keys / WASD</span>, the <span style="color:#7ee8fa;">D-Pad</span>, or <span style="color:#7ee8fa;">Swipe</span>. Eat glowing <span style="color:#ff6b6b;">Peppermint Swirls</span> in the corners to temporarily freeze the 4 Christmas spirits so you can chomp them for bonus points!
+    </div>
+
+    <!-- On-Screen Touch / Mouse Controls -->
+    <div class="mobile-controls">
+        <div class="dpad">
+            <div class="dpad-empty"></div>
+            <button class="dpad-btn" data-dir="UP" aria-label="Up">▲</button>
+            <div class="dpad-empty"></div>
+            <button class="dpad-btn" data-dir="LEFT" aria-label="Left">◀</button>
+            <div class="dpad-empty"></div>
+            <button class="dpad-btn" data-dir="RIGHT" aria-label="Right">▶</button>
+            <div class="dpad-empty"></div>
+            <button class="dpad-btn" data-dir="DOWN" aria-label="Down">▼</button>
+            <div class="dpad-empty"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ *  OBFUSCATED CACHE COORDINATE CONFIGURATION
+ *  Digits are stored with a reversible numeric offset (+5 mod 10) and assembled
+ *  piecewise only after all snowflakes are collected.
+ * ============================================================================
+ */
+const GEOCACHE_CONFIG = {
+    offsetShift: 5,
+    northDegEncoded: [9, 7],
+    northMinEncoded: [8, 6, 4, 8, 2],
+    westDegEncoded:  [5, 3, 7],
+    westMinEncoded:  [0, 1, 4, 6, 6]
+};
+
+function decodeShiftedDigit(shiftedDigit, shift) {
+    return (((Number(shiftedDigit) - shift) % 10) + 10) % 10;
+}
+
+function resolveTargetCoordinates(includeFull = false) {
+    const hemiN = String.fromCharCode(78);
+    const hemiW = String.fromCharCode(87);
+    const degSym = String.fromCharCode(176);
+
+    if (!includeFull) {
+        return `${hemiN} __${degSym} __.___  ${hemiW} ___${degSym} __.___`.trim();
+    }
+
+    const shift = GEOCACHE_CONFIG.offsetShift;
+    const decodeSeq = (arr) => arr.map((d) => String(decodeShiftedDigit(d, shift))).join("");
+
+    const nDegStr = decodeSeq(GEOCACHE_CONFIG.northDegEncoded);
+    const nRawMin = decodeSeq(GEOCACHE_CONFIG.northMinEncoded);
+    const nMinFormatted = `${nRawMin.slice(0, 2)}.${nRawMin.slice(2)}`;
+
+    const wDegStr = decodeSeq(GEOCACHE_CONFIG.westDegEncoded);
+    const wRawMin = decodeSeq(GEOCACHE_CONFIG.westMinEncoded);
+    const wMinFormatted = `${wRawMin.slice(0, 2)}.${wRawMin.slice(2)}`;
+
+    const northPart = [hemiN, " ", nDegStr, degSym, " ", nMinFormatted].join("");
+    const westPart  = [hemiW, " ", wDegStr, degSym, " ", wMinFormatted].join("");
+
+    return {
+        fullText: `${northPart} ${westPart}`
+    };
+}
+
+/**
+ * ============================================================================
+ *  SANTA PAC-MAN HOLIDAY MAZE ENGINE
+ * ============================================================================
+ */
+(function () {
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // 19 cols x 17 rows maze layout:
+    // 1 = Ice Wall, 2 = Snowflake Dot, 3 = Peppermint Power Pellet, 0 = Empty Corridor
+    const BASE_MAZE = [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,3,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,3,1],
+        [1,2,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,2,1],
+        [1,2,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,2,1],
+        [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+        [1,2,1,1,2,1,2,1,1,1,1,1,2,1,2,1,1,2,1],
+        [1,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,1],
+        [1,1,1,1,2,1,1,1,0,0,0,1,1,1,2,1,1,1,1],
+        [0,0,0,0,2,0,0,0,0,0,0,0,0,0,2,0,0,0,0],
+        [1,1,1,1,2,1,0,1,1,1,1,1,0,1,2,1,1,1,1],
+        [1,2,2,2,2,2,0,2,2,1,2,2,0,2,2,2,2,2,1],
+        [1,2,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,2,1],
+        [1,2,2,1,2,2,2,2,2,0,2,2,2,2,2,1,2,2,1],
+        [1,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,1],
+        [1,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,1],
+        [1,3,1,1,1,1,1,1,2,2,2,1,1,1,1,1,1,3,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ];
+
+    const COLS = BASE_MAZE[0].length; // 19
+    const ROWS = BASE_MAZE.length;    // 17
+    const TILE = 20;
+    const W = COLS * TILE; // 380
+    const H = ROWS * TILE; // 340
+
+    const DIRS = {
+        UP:    { dx: 0,  dy: -1, angle: -Math.PI / 2 },
+        DOWN:  { dx: 0,  dy: 1,  angle: Math.PI / 2 },
+        LEFT:  { dx: -1, dy: 0,  angle: Math.PI },
+        RIGHT: { dx: 1,  dy: 0,  angle: 0 }
+    };
+
+    let maze = [];
+    let totalSnowflakes = 0;
+    let eatenSnowflakes = 0;
+    let lives = 3;
+    let gameState = "START"; // START, PLAYING, VICTORY, GAMEOVER
+    let frightTimer = 0;
+    let soundEnabled = true;
+    let animTime = 0;
+    let touchStart = null;
+
+    // Santa Pac-Man state (grid-aligned movement)
+    const santa = {
+        x: 9 * TILE + TILE / 2,
+        y: 12 * TILE + TILE / 2,
+        dir: "LEFT",
+        nextDir: "LEFT",
+        speed: 82,
+        mouthPhase: 0
+    };
+
+    // 4 Grinches patrolling the maze
+    const SPIRIT_DEFS = [
+        { name: "GRINCH #1", color: "#2ecc71", homeX: 8,  homeY: 8, dir: "LEFT"  },
+        { name: "GRINCH #2", color: "#27ae60", homeX: 9,  homeY: 8, dir: "UP"    },
+        { name: "GRINCH #3", color: "#5ce68a", homeX: 10, homeY: 8, dir: "RIGHT" },
+        { name: "GRINCH #4", color: "#1e8449", homeX: 9,  homeY: 7, dir: "UP"    }
+    ];
+
+    let spirits = [];
+    let popups = [];
+
+    // Web Audio Chimes
+    let audioCtx = null;
+    function playTone(freq, dur, type = "sine", vol = 0.05, delay = 0) {
+        if (!soundEnabled) return;
+        try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            const start = audioCtx.currentTime + delay;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(vol, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(start);
+            osc.stop(start + dur);
+        } catch (err) {}
+    }
+
+    let chompToggle = false;
+    function sfxSnowflake() {
+        chompToggle = !chompToggle;
+        playTone(chompToggle ? 587.33 : 659.25, 0.06, "triangle", 0.04);
+    }
+
+    function sfxPeppermint() {
+        [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => {
+            playTone(f, 0.1, "square", 0.06, i * 0.055);
+        });
+    }
+
+    function sfxEatSpirit() {
+        playTone(330, 0.08, "square", 0.07, 0);
+        playTone(660, 0.16, "square", 0.07, 0.07);
+    }
+
+    function sfxHurt() {
+        playTone(260, 0.35, "sawtooth", 0.09, 0);
+    }
+
+    function sfxVictoryCarols() {
+        // Festive "Jingle Bells" opening riff!
+        const notes = [
+            [659.25, 0.14, 0.00], [659.25, 0.14, 0.16], [659.25, 0.28, 0.32],
+            [659.25, 0.14, 0.64], [659.25, 0.14, 0.80], [659.25, 0.28, 0.96],
+            [659.25, 0.14, 1.28], [783.99, 0.14, 1.44], [523.25, 0.18, 1.60],
+            [587.33, 0.12, 1.80], [659.25, 0.42, 1.94]
+        ];
+        notes.forEach(([f, d, t]) => playTone(f, d, "triangle", 0.08, t));
+    }
+
+    // DOM Elements
+    const hudSnow = document.getElementById("hud-snow");
+    const hudLives = document.getElementById("hud-lives");
+    const coordBar = document.getElementById("coord-bar");
+    const coordDisplay = document.getElementById("coord-display");
+    const victoryCoords = document.getElementById("victory-coords");
+
+    const startOverlay = document.getElementById("start-overlay");
+    const victoryOverlay = document.getElementById("victory-overlay");
+    const gameoverOverlay = document.getElementById("gameover-overlay");
+
+    function updateHUD() {
+        hudSnow.textContent = `FLAKES: ${eatenSnowflakes}/${totalSnowflakes}`;
+        hudLives.textContent = "♥".repeat(Math.max(0, lives)) || "0";
+    }
+
+    function updateCoordinateHUD(unlocked = false) {
+        if (!unlocked || gameState !== "VICTORY") {
+            coordDisplay.textContent = resolveTargetCoordinates(false);
+            coordBar.classList.remove("unlocked");
+        } else {
+            coordDisplay.textContent = resolveTargetCoordinates(true).fullText;
+            coordBar.classList.add("unlocked");
+        }
+    }
+
+    function resetPositions() {
+        santa.x = 9 * TILE + TILE / 2;
+        santa.y = 12 * TILE + TILE / 2;
+        santa.dir = "LEFT";
+        santa.nextDir = "LEFT";
+        frightTimer = 0;
+
+        spirits = SPIRIT_DEFS.map((def) => ({
+            name: def.name,
+            color: def.color,
+            x: def.homeX * TILE + TILE / 2,
+            y: def.homeY * TILE + TILE / 2,
+            homeX: def.homeX,
+            homeY: def.homeY,
+            dir: def.dir,
+            speed: 66
+        }));
+    }
+
+    function initGame() {
+        maze = BASE_MAZE.map((row) => [...row]);
+        totalSnowflakes = 0;
+        eatenSnowflakes = 0;
+        lives = 3;
+        popups = [];
+
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                if (maze[r][c] === 2 || maze[r][c] === 3) {
+                    totalSnowflakes++;
+                }
+            }
+        }
+
+        resetPositions();
+        updateHUD();
+        updateCoordinateHUD(false);
+    }
+
+    function isWalkable(col, row) {
+        // Horizontal wrap-around tunnel on row 8
+        if (row === 8 && (col < 0 || col >= COLS)) return true;
+        if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
+        return maze[row][col] !== 1;
+    }
+
+    function moveEntityOnGrid(entity, speed, dt, isGhost = false) {
+        const col = Math.floor(entity.x / TILE);
+        const row = Math.floor(entity.y / TILE);
+        const centerX = col * TILE + TILE / 2;
+        const centerY = row * TILE + TILE / 2;
+        const distToCenter = Math.hypot(entity.x - centerX, entity.y - centerY);
+        const opposite = { UP: "DOWN", DOWN: "UP", LEFT: "RIGHT", RIGHT: "LEFT" }[entity.dir];
+
+        // Allow Santa to immediately reverse direction anywhere in a corridor
+        if (!isGhost && entity.nextDir === opposite) {
+            entity.dir = entity.nextDir;
+        }
+
+        // Check if entity crossed or is right at the tile center
+        const curVec = DIRS[entity.dir];
+        const prevX = entity.x - (curVec ? curVec.dx * speed * dt : 0);
+        const prevY = entity.y - (curVec ? curVec.dy * speed * dt : 0);
+        const crossedCenterX = (prevX - centerX) * (entity.x - centerX) <= 0;
+        const crossedCenterY = (prevY - centerY) * (entity.y - centerY) <= 0;
+        const atCenter = distToCenter < 2.6 || (crossedCenterX && crossedCenterY && distToCenter < TILE * 0.6);
+
+        if (atCenter) {
+            if (!isGhost) {
+                const nd = DIRS[entity.nextDir];
+                if (nd && isWalkable(col + nd.dx, row + nd.dy)) {
+                    if (entity.dir !== entity.nextDir) {
+                        entity.x = centerX;
+                        entity.y = centerY;
+                        entity.dir = entity.nextDir;
+                    }
+                }
+            } else if (!entity.lastTurnCell || entity.lastTurnCell !== `${col},${row}`) {
+                const validDirs = Object.keys(DIRS).filter((dName) => {
+                    const d = DIRS[dName];
+                    return isWalkable(col + d.dx, row + d.dy);
+                });
+
+                const nonReverse = validDirs.filter((d) => d !== opposite);
+                const choices = nonReverse.length > 0 ? nonReverse : validDirs;
+
+                if (choices.length > 0) {
+                    entity.x = centerX;
+                    entity.y = centerY;
+                    entity.lastTurnCell = `${col},${row}`;
+
+                    if (Math.random() < 0.25) {
+                        entity.dir = choices[Math.floor(Math.random() * choices.length)];
+                    } else {
+                        let bestDir = choices[0];
+                        let bestScore = frightTimer > 0 ? -Infinity : Infinity;
+                        for (const dName of choices) {
+                            const d = DIRS[dName];
+                            const nx = (col + d.dx) * TILE + TILE / 2;
+                            const ny = (row + d.dy) * TILE + TILE / 2;
+                            const dist = Math.hypot(nx - santa.x, ny - santa.y);
+                            if (frightTimer > 0 ? dist > bestScore : dist < bestScore) {
+                                bestScore = dist;
+                                bestDir = dName;
+                            }
+                        }
+                        entity.dir = bestDir;
+                    }
+                }
+            }
+
+            // Stop cleanly at the tile center if blocked by an ice wall
+            const cur = DIRS[entity.dir];
+            if (cur && !isWalkable(col + cur.dx, row + cur.dy)) {
+                entity.x = centerX;
+                entity.y = centerY;
+                return false;
+            }
+        } else if (isGhost) {
+            entity.lastTurnCell = null;
+        }
+
+        const moveVec = DIRS[entity.dir];
+        if (moveVec) {
+            entity.x += moveVec.dx * speed * dt;
+            entity.y += moveVec.dy * speed * dt;
+
+            // Wrap through the North Pole side tunnel
+            if (entity.x < -TILE / 2) entity.x = W + TILE / 2;
+            if (entity.x > W + TILE / 2) entity.x = -TILE / 2;
+        }
+        return true;
+    }
+
+    function update(dt) {
+        animTime += dt;
+
+        for (let i = popups.length - 1; i >= 0; i--) {
+            popups[i].y -= 22 * dt;
+            popups[i].life -= dt;
+            if (popups[i].life <= 0) popups.splice(i, 1);
+        }
+
+        if (gameState !== "PLAYING") return;
+
+        if (frightTimer > 0) {
+            frightTimer = Math.max(0, frightTimer - dt);
+        }
+
+        const moved = moveEntityOnGrid(santa, santa.speed, dt, false);
+        if (moved) {
+            santa.mouthPhase += dt * 14;
+        }
+
+        // Check snowflake or peppermint pickup
+        const sCol = Math.floor(santa.x / TILE);
+        const sRow = Math.floor(santa.y / TILE);
+        if (sRow >= 0 && sRow < ROWS && sCol >= 0 && sCol < COLS) {
+            const tileVal = maze[sRow][sCol];
+            if (tileVal === 2 || tileVal === 3) {
+                maze[sRow][sCol] = 0;
+                eatenSnowflakes++;
+                updateHUD();
+
+                if (tileVal === 3) {
+                    frightTimer = 7.5;
+                    sfxPeppermint();
+                    popups.push({ x: santa.x, y: santa.y - 10, text: "PEPPERMINT POWER!", color: "#ff6b6b", life: 1.0 });
+                } else {
+                    sfxSnowflake();
+                }
+
+                // Victory check!
+                if (eatenSnowflakes >= totalSnowflakes) {
+                    gameState = "VICTORY";
+                    updateCoordinateHUD(true);
+                    sfxVictoryCarols();
+                    victoryCoords.textContent = resolveTargetCoordinates(true).fullText;
+                    victoryOverlay.classList.remove("hidden");
+                    return;
+                }
+            }
+        }
+        // Update 4 Grinches & collision check
+        for (const sp of spirits) {
+            const spSpeed = frightTimer > 0 ? sp.speed * 0.62 : sp.speed;
+            moveEntityOnGrid(sp, spSpeed, dt, true);
+
+            const dist = Math.hypot(sp.x - santa.x, sp.y - santa.y);
+            if (dist < 13) {
+                if (frightTimer > 0) {
+                    // Send frightened Grinch back to North Pole base!
+                    sfxEatSpirit();
+                    popups.push({ x: sp.x, y: sp.y - 8, text: `${sp.name} CHOMPED!`, color: "#5ce68a", life: 0.9 });
+                    sp.x = sp.homeX * TILE + TILE / 2;
+                    sp.y = sp.homeY * TILE + TILE / 2;
+                    sp.dir = "UP";
+                } else {
+                    sfxHurt();
+                    lives--;
+                    updateHUD();
+                    updateCoordinateHUD(false);
+                    if (lives <= 0) {
+                        gameState = "GAMEOVER";
+                        gameoverOverlay.classList.remove("hidden");
+                        return;
+                    }
+                    resetPositions();
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * Draws Santa Pac-Man complete with his red-and-white Santa Hat
+     * positioned cleanly according to his current movement direction.
+     */
+    function drawSantaPacMan() {
+        const cx = santa.x;
+        const cy = santa.y;
+        const r = 8.4;
+        const dirInfo = DIRS[santa.dir] || DIRS.RIGHT;
+        // Clamp mouth angle so Pac-Man always keeps a full, recognizable circular body
+        const mouthHalfAngle = (0.14 + Math.abs(Math.sin(santa.mouthPhase)) * 0.18) * Math.PI;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Full golden Pac-Man body with classic chomping mouth wedge
+        ctx.fillStyle = "#ffd166";
+        ctx.strokeStyle = "#5c3a00";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, r, dirInfo.angle + mouthHalfAngle, dirInfo.angle + Math.PI * 2 - mouthHalfAngle);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Warm highlight arc on top-left of Pac-Man's head (skip when facing UP near the mouth)
+        if (santa.dir !== "UP") {
+            ctx.strokeStyle = "rgba(255, 248, 200, 0.65)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(0, 0, r - 2.1, -Math.PI * 0.85, -Math.PI * 0.35);
+            ctx.stroke();
+        }
+
+        // Crisp dark eye positioned clearly on the head in the travel direction
+        let eyeX = 2.0;
+        let eyeY = -3.8;
+        if (santa.dir === "LEFT") {
+            eyeX = -2.0;
+            eyeY = -3.8;
+        } else if (santa.dir === "UP") {
+            eyeX = 3.5;
+            eyeY = -1.2;
+        } else if (santa.dir === "DOWN") {
+            eyeX = -3.5;
+            eyeY = 1.2;
+        }
+
+        ctx.fillStyle = "#0d1626";
+        ctx.beginPath();
+        ctx.arc(eyeX, eyeY, 1.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        // White eye glint
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(eyeX - 0.35, eyeY - 0.35, 0.55, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Position Santa hat perched cleanly at the top crown without cutting into Pac-Man
+        let hatX = 0;
+        let hatY = -r + 0.6;
+        let hatTilt = 0;
+        let capTipX = -1.0;
+        let capTipY = -6.4;
+        let pomX = -1.2;
+        let pomY = -6.7;
+
+        if (santa.dir === "UP") {
+            // Right side, rotated 90 degrees relative to horizontal hat tilt
+            hatX = r - 0.6;
+            hatY = 0;
+            hatTilt = Math.PI / 2 - 0.14;
+        } else if (santa.dir === "DOWN") {
+            // Left side, rotated 90 degrees relative to horizontal hat tilt
+            hatX = -r + 0.6;
+            hatY = 0;
+            hatTilt = -Math.PI / 2 + 0.14;
+        } else if (santa.dir === "LEFT") {
+            hatX = 0.8;
+            hatY = -r + 0.6;
+            hatTilt = 0.14;
+        } else {
+            hatX = -0.8;
+            hatY = -r + 0.6;
+            hatTilt = -0.14;
+        }
+
+        ctx.save();
+        ctx.translate(hatX, hatY);
+        ctx.rotate(hatTilt);
+
+        // Red Santa hat cap with dark outline
+        ctx.fillStyle = "#e62e2d";
+        ctx.strokeStyle = "#5c0b0b";
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(-5.4, 0);
+        ctx.lineTo(5.4, 0);
+        ctx.lineTo(capTipX, capTipY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // White fluffy hat brim & pom-pom
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.roundRect(-5.8, -1.3, 11.6, 2.2, 1.1);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(pomX, pomY, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+        ctx.restore();
+    }
+
+    /**
+     * Draws a rotating 6-pointed snowflake pellet on the maze floor.
+     */
+    function drawSnowflake(cx, cy, radius) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(animTime * 0.9);
+        ctx.strokeStyle = "#7ee8fa";
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = "round";
+
+        for (let i = 0; i < 3; i++) {
+            ctx.save();
+            ctx.rotate((i * Math.PI) / 3);
+            ctx.beginPath();
+            ctx.moveTo(-radius, 0);
+            ctx.lineTo(radius, 0);
+            ctx.moveTo(-radius * 0.55, -radius * 0.45);
+            ctx.lineTo(-radius * 0.25, 0);
+            ctx.lineTo(-radius * 0.55, radius * 0.45);
+            ctx.moveTo(radius * 0.55, -radius * 0.45);
+            ctx.lineTo(radius * 0.25, 0);
+            ctx.lineTo(radius * 0.55, radius * 0.45);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        ctx.restore();
+    }
+
+    /**
+     * Draws a pulsing red-and-white peppermint swirl power pellet.
+     */
+    function drawPeppermint(cx, cy) {
+        const pulse = 1 + Math.sin(animTime * 6) * 0.14;
+        const r = 6.2 * pulse;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-animTime * 1.4);
+
+        // Outer candy swirl
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#ff1e56";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Red peppermint stripes
+        ctx.fillStyle = "#e62e2d";
+        for (let i = 0; i < 4; i++) {
+            ctx.save();
+            ctx.rotate((i * Math.PI) / 2);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, r * 0.88, -0.22, 0.22);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // Center mint hub
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    /**
+     * Draws a Grinch enemy (or a frozen snowman when frightened by a Peppermint).
+     */
+    function drawChristmasSpirit(sp) {
+        const cx = sp.x;
+        const cy = sp.y;
+        const r = 7.8;
+        const isFrightened = frightTimer > 0;
+        const wobble = Math.sin(animTime * 12 + cx) * 1.1;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        if (isFrightened) {
+            // Frozen snowman form during Peppermint power-up
+            ctx.fillStyle = "#e6f7ff";
+            ctx.beginPath();
+            ctx.arc(0, 1.5, r * 0.92, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#38b6ff";
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+
+            // Carrot nose & blue eyes
+            ctx.fillStyle = "#0d1626";
+            ctx.beginPath();
+            ctx.arc(-2.5, -1.2, 1.2, 0, Math.PI * 2);
+            ctx.arc(2.5, -1.2, 1.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#ff7b00";
+            ctx.beginPath();
+            ctx.moveTo(0, -0.5);
+            ctx.lineTo(5.5, 0.5);
+            ctx.lineTo(0, 1.8);
+            ctx.closePath();
+            ctx.fill();
+        } else {
+            // Grinch head & scalloped lower fur/body
+            ctx.fillStyle = sp.color || "#2ecc71";
+            ctx.beginPath();
+            ctx.arc(0, -0.5, r, Math.PI, 0);
+            ctx.lineTo(r, r - 1 + wobble * 0.4);
+            ctx.lineTo(r * 0.45, r - 3.2);
+            ctx.lineTo(0, r - 0.8 + wobble * 0.4);
+            ctx.lineTo(-r * 0.45, r - 3.2);
+            ctx.lineTo(-r, r - 1 + wobble * 0.4);
+            ctx.closePath();
+            ctx.fill();
+
+            // Mini Santa cap on the Grinch
+            ctx.fillStyle = "#e62e2d";
+            ctx.beginPath();
+            ctx.moveTo(-5.2, -5.5);
+            ctx.lineTo(5.2, -5.5);
+            ctx.lineTo(1.5, -11.2);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(-5.6, -6.4, 11.2, 1.8);
+            ctx.beginPath();
+            ctx.arc(1.8, -11.4, 1.7, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Mischievous yellow eyes & slanted eyebrows
+            ctx.fillStyle = "#ffd166";
+            ctx.beginPath();
+            ctx.arc(-2.8, -1.2, 2.1, 0, Math.PI * 2);
+            ctx.arc(2.8, -1.2, 2.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#0d1626";
+            ctx.beginPath();
+            ctx.arc(-2.6, -1.1, 1.0, 0, Math.PI * 2);
+            ctx.arc(2.6, -1.1, 1.0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#14381c";
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.moveTo(-5.2, -3.6);
+            ctx.lineTo(-0.8, -2.2);
+            ctx.moveTo(5.2, -3.6);
+            ctx.lineTo(0.8, -2.2);
+            ctx.stroke();
+
+            // Grinch grin
+            ctx.strokeStyle = "#14381c";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(0, 2.2, 3.2, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    function render() {
+        const scaleX = canvas.width / W;
+        const scaleY = canvas.height / H;
+
+        ctx.save();
+        ctx.scale(scaleX, scaleY);
+
+        // Deep winter night backdrop
+        ctx.fillStyle = "#070d17";
+        ctx.fillRect(0, 0, W, H);
+
+        // Draw icy blue maze walls, snowflakes, and peppermints
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                const val = maze[r][c];
+                const x = c * TILE;
+                const y = r * TILE;
+
+                if (val === 1) {
+                    ctx.fillStyle = "#143866";
+                    ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+                    ctx.strokeStyle = "#38b6ff";
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(x + 1.5, y + 1.5, TILE - 3, TILE - 3);
+                } else if (val === 2) {
+                    drawSnowflake(x + TILE / 2, y + TILE / 2, 3.6);
+                } else if (val === 3) {
+                    drawPeppermint(x + TILE / 2, y + TILE / 2);
+                }
+            }
+        }
+
+        // Draw Grinches & Santa Pac-Man
+        for (const sp of spirits) {
+            drawChristmasSpirit(sp);
+        }
+        drawSantaPacMan();
+
+        // Floating bonus popups
+        ctx.font = "7px 'Press Start 2P', monospace";
+        ctx.textAlign = "center";
+        for (const pop of popups) {
+            ctx.fillStyle = pop.color;
+            ctx.fillText(pop.text, pop.x, pop.y);
+        }
+
+        ctx.restore();
+    }
+
+    function resizeCanvas() {
+        const wrapper = document.getElementById("canvas-wrapper");
+        const rect = wrapper.getBoundingClientRect();
+        canvas.width = Math.max(380, Math.floor(rect.width));
+        canvas.height = Math.max(340, Math.floor(rect.height));
+        render();
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+
+    // Keyboard Controls
+    window.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        if (k === "arrowup" || k === "w")    { santa.nextDir = "UP";    e.preventDefault(); }
+        if (k === "arrowdown" || k === "s")  { santa.nextDir = "DOWN";  e.preventDefault(); }
+        if (k === "arrowleft" || k === "a")  { santa.nextDir = "LEFT";  e.preventDefault(); }
+        if (k === "arrowright" || k === "d") { santa.nextDir = "RIGHT"; e.preventDefault(); }
+    });
+
+    // On-Screen D-Pad Controls
+    document.querySelectorAll(".dpad-btn").forEach((btn) => {
+        const dir = btn.dataset.dir;
+        const handler = (e) => {
+            e.preventDefault();
+            santa.nextDir = dir;
+        };
+        btn.addEventListener("mousedown", handler);
+        btn.addEventListener("touchstart", handler, { passive: false });
+    });
+
+    // Swipe Controls on Canvas
+    canvas.addEventListener("touchstart", (e) => {
+        if (e.touches.length > 0) {
+            touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+    }, { passive: true });
+
+    canvas.addEventListener("touchmove", (e) => {
+        if (!touchStart || e.touches.length === 0) return;
+        const dx = e.touches[0].clientX - touchStart.x;
+        const dy = e.touches[0].clientY - touchStart.y;
+        if (Math.hypot(dx, dy) > 14) {
+            if (Math.abs(dx) > Math.abs(dy)) {
+                santa.nextDir = dx > 0 ? "RIGHT" : "LEFT";
+            } else {
+                santa.nextDir = dy > 0 ? "DOWN" : "UP";
+            }
+            touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+    }, { passive: true });
+
+    // Overlay & HUD Buttons
+    document.getElementById("btn-start").addEventListener("click", () => {
+        startOverlay.classList.add("hidden");
+        initGame();
+        gameState = "PLAYING";
+        sfxPeppermint();
+    });
+
+    document.getElementById("btn-retry").addEventListener("click", () => {
+        gameoverOverlay.classList.add("hidden");
+        initGame();
+        gameState = "PLAYING";
+        sfxPeppermint();
+    });
+
+    document.getElementById("btn-play-again").addEventListener("click", () => {
+        victoryOverlay.classList.add("hidden");
+        document.getElementById("copy-feedback").textContent = "";
+        initGame();
+        gameState = "PLAYING";
+        sfxPeppermint();
+    });
+
+    document.getElementById("btn-help").addEventListener("click", () => {
+        document.getElementById("instructions-panel").classList.toggle("hidden");
+    });
+
+    document.getElementById("btn-sound").addEventListener("click", (e) => {
+        soundEnabled = !soundEnabled;
+        e.target.textContent = soundEnabled ? "SFX: ON" : "SFX: OFF";
+    });
+
+    document.getElementById("btn-copy-coords").addEventListener("click", () => {
+        const decoded = resolveTargetCoordinates(true);
+        const tempInput = document.createElement("textarea");
+        tempInput.value = decoded.fullText;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        try {
+            document.execCommand("copy");
+            document.getElementById("copy-feedback").textContent = "COORDINATES COPIED TO CLIPBOARD!";
+        } catch (err) {
+            document.getElementById("copy-feedback").textContent = "COPY FAILED - SELECT TEXT ABOVE.";
+        }
+        document.body.removeChild(tempInput);
+    });
+
+    // Main Animation Loop
+    let lastTime = 0;
+    function loop(ts) {
+        if (!lastTime) lastTime = ts;
+        const dt = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+    }
+
+    window.onload = function () {
+        initGame();
+        resizeCanvas();
+        requestAnimationFrame(loop);
+    };
+})();
+</script>
+
+</body>
+</html>
