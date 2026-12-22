@@ -29,20 +29,9 @@
             padding: 8px;
             overflow-x: hidden;
         }
-
-        /* Main Holiday Arcade Cabinet */
-        #arcade-cabinet {
-            width: 100%;
-            max-width: 640px;
-            background: #0d1626;
-            border: 3px solid #e62e2d;
-            border-radius: 14px;
-            box-shadow: 0 0 28px rgba(230, 46, 45, 0.35), inset 0 0 18px rgba(56, 214, 118, 0.2);
-            padding: 10px;
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+        html, body {
+            touch-action: none;
+            overscroll-behavior: none;
         }
 
         /* Top Arcade HUD */
@@ -68,7 +57,8 @@
         .hud-stats {
             display: flex;
             align-items: center;
-            gap: 10px;
+            flex-wrap: wrap;
+            gap: 8px;
             font-size: clamp(8px, 2vw, 10.5px);
         }
 
@@ -97,6 +87,12 @@
             color: #0d1626;
         }
 
+        .btn-mini.paused-active {
+            background: #27ae60;
+            border-color: #5ce68a;
+            color: #ffffff;
+        }
+
         /* Playfield Canvas Wrapper */
         #canvas-wrapper {
             position: relative;
@@ -112,6 +108,7 @@
             display: block;
             width: 100%;
             height: 100%;
+            touch-action: none;
         }
 
         /* Bottom Coordinate Vault Bar */
@@ -167,45 +164,84 @@
         /* Mobile / On-Screen D-Pad Controls */
         .mobile-controls {
             width: 100%;
-            margin-top: 10px;
+            margin-top: 12px;
             display: flex;
-            justify-content: space-between;
+            justify-content: center;
             align-items: center;
-            padding: 0 12px;
+            gap: 24px;
+            padding: 0 12px 6px;
         }
 
         .dpad {
             display: grid;
-            grid-template-columns: repeat(3, 46px);
-            grid-template-rows: repeat(3, 42px);
-            gap: 4px;
+            grid-template-columns: repeat(3, 56px);
+            grid-template-rows: repeat(3, 52px);
+            gap: 8px;
         }
 
         .dpad-btn {
             background: linear-gradient(180deg, #e62e2d 0%, #991716 100%);
             border: 2px solid #ffffff;
-            border-radius: 8px;
+            border-radius: 10px;
             color: #ffffff;
             font-family: 'Press Start 2P', monospace;
-            font-size: 13px;
+            font-size: 16px;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            box-shadow: 0 3px 0 #4d0808;
+            box-shadow: 0 4px 0 #4d0808;
+            touch-action: none;
+            transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease;
+        }
+
+        /* Queued turn indicator highlight */
+        .dpad-btn.queued {
+            border-color: #ffd166;
+            box-shadow: 0 4px 0 #4d0808, 0 0 10px rgba(255, 209, 102, 0.7);
         }
 
         .dpad-btn:active, .dpad-btn.active {
-            transform: translateY(2px);
+            transform: translateY(3px);
             box-shadow: 0 1px 0 #4d0808;
-            background: #27ae60;
+            background: linear-gradient(180deg, #2ecc71 0%, #1d8a4b 100%);
         }
 
         .dpad-empty {
             visibility: hidden;
         }
 
-        /* Overlays (Start, Victory, Game Over) */
+        /* Quick Thumb Pause Button next to D-Pad */
+        .btn-thumb-pause {
+            background: linear-gradient(180deg, #1b3152 0%, #0f1e33 100%);
+            color: #ffd166;
+            border: 2px solid #ffd166;
+            border-radius: 12px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            padding: 16px 14px;
+            min-width: 84px;
+            min-height: 54px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #09121f;
+            touch-action: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: transform 0.08s ease, background 0.12s ease;
+        }
+
+        .btn-thumb-pause:active, .btn-thumb-pause.paused-active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #09121f;
+            background: linear-gradient(180deg, #27ae60 0%, #166b3a 100%);
+            color: #ffffff;
+            border-color: #5ce68a;
+        }
+
+        /* Overlays (Start, Pause, Victory, Game Over) */
         .overlay {
             position: absolute;
             inset: 0;
@@ -277,6 +313,18 @@
             margin-top: 6px;
             min-height: 12px;
         }
+
+        @media (max-width: 420px) {
+            .mobile-controls {
+                gap: 14px;
+                padding: 0 4px 6px;
+            }
+            .dpad {
+                grid-template-columns: repeat(3, 54px);
+                grid-template-rows: repeat(3, 50px);
+                gap: 6px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -288,6 +336,7 @@
         <div class="hud-stats">
             <span class="stat-snow" id="hud-snow">FLAKES: 0/0</span>
             <span class="stat-lives" id="hud-lives">♥♥♥</span>
+            <button class="btn-mini" id="btn-pause" title="Pause / Resume (P or Esc)">PAUSE</button>
             <button class="btn-mini" id="btn-sound" title="Toggle Holiday Audio">SFX: ON</button>
             <button class="btn-mini" id="btn-help">?</button>
         </div>
@@ -303,9 +352,16 @@
             <p>
                 GUIDE <span style="color:#ffd166;">SANTA PAC-MAN</span> THROUGH THE ICY MAZE TO EAT EVERY <span style="color:#7ee8fa;">SNOWFLAKE</span>!<br><br>
                 CHOMP <span style="color:#ff6b6b;">PEPPERMINT CANDIES</span> TO TURN THE <span style="color:#5ce68a;">GRINCHES</span> INTO FROZEN SNOWMEN!<br><br>
-                CLEAR ALL SNOWFLAKES TO UNLOCK THE FINAL COORDINATES!
+                <span style="color:#7ee8fa;">MOBILE TIP:</span> SWIPE ANYWHERE ON THE SCREEN OR USE THE D-PAD!
             </p>
             <button class="btn-arcade" id="btn-start">PLAY HOLIDAY MAZE</button>
+        </div>
+
+        <!-- Pause Screen Overlay -->
+        <div class="overlay hidden" id="pause-overlay">
+            <h2 style="color:#ffd166; text-shadow: 2px 2px #1f3557;">PAUSED</h2>
+            <p>TAKE A BREAK! PRESS <span style="color:#5ce68a;">RESUME</span>, <span style="color:#7ee8fa;">P</span>, OR <span style="color:#7ee8fa;">ESC</span> TO CONTINUE.</p>
+            <button class="btn-arcade btn-copy" id="btn-resume">RESUME</button>
         </div>
 
         <!-- Victory Screen Overlay -->
@@ -336,12 +392,12 @@
 
     <!-- Collapsible Instructions -->
     <div id="instructions-panel">
-        <span style="color:#ffd166;">CONTROLS:</span> Steer with <span style="color:#7ee8fa;">Arrow Keys / WASD</span>, the <span style="color:#7ee8fa;">D-Pad</span>, or <span style="color:#7ee8fa;">Swipe</span>. Eat glowing <span style="color:#ff6b6b;">Peppermint Swirls</span> in the corners to temporarily freeze the 4 Christmas spirits so you can chomp them for bonus points!
+        <span style="color:#ffd166;">CONTROLS:</span> Steer with <span style="color:#7ee8fa;">Arrow Keys / WASD</span>, the <span style="color:#7ee8fa;">D-Pad</span>, or <span style="color:#7ee8fa;">Swipe anywhere on screen</span>. Press <span style="color:#7ee8fa;">P / Esc</span> or the <span style="color:#7ee8fa;">Pause</span> button to pause. Eat glowing <span style="color:#ff6b6b;">Peppermint Swirls</span> in the corners to temporarily freeze the 4 Christmas spirits so you can chomp them for bonus points!
     </div>
 
     <!-- On-Screen Touch / Mouse Controls -->
     <div class="mobile-controls">
-        <div class="dpad">
+        <div class="dpad" role="group" aria-label="Directional Pad">
             <div class="dpad-empty"></div>
             <button class="dpad-btn" data-dir="UP" aria-label="Up">▲</button>
             <div class="dpad-empty"></div>
@@ -352,6 +408,10 @@
             <button class="dpad-btn" data-dir="DOWN" aria-label="Down">▼</button>
             <div class="dpad-empty"></div>
         </div>
+        <button class="btn-thumb-pause" id="btn-mobile-pause" aria-label="Pause or Resume Game">
+            <span id="mobile-pause-icon" style="font-size:14px;">❚❚</span>
+            <span id="mobile-pause-label">PAUSE</span>
+        </button>
     </div>
 </div>
 
@@ -451,7 +511,7 @@ function resolveTargetCoordinates(includeFull = false) {
     let totalSnowflakes = 0;
     let eatenSnowflakes = 0;
     let lives = 3;
-    let gameState = "START"; // START, PLAYING, VICTORY, GAMEOVER
+    let gameState = "START"; // START, PLAYING, PAUSED, VICTORY, GAMEOVER
     let frightTimer = 0;
     let soundEnabled = true;
     let animTime = 0;
@@ -538,9 +598,49 @@ function resolveTargetCoordinates(includeFull = false) {
     const coordDisplay = document.getElementById("coord-display");
     const victoryCoords = document.getElementById("victory-coords");
 
+    const btnPause = document.getElementById("btn-pause");
+    const btnMobilePause = document.getElementById("btn-mobile-pause");
+    const mobilePauseIcon = document.getElementById("mobile-pause-icon");
+    const mobilePauseLabel = document.getElementById("mobile-pause-label");
+    const dpadButtons = Array.from(document.querySelectorAll(".dpad-btn"));
+
     const startOverlay = document.getElementById("start-overlay");
+    const pauseOverlay = document.getElementById("pause-overlay");
     const victoryOverlay = document.getElementById("victory-overlay");
     const gameoverOverlay = document.getElementById("gameover-overlay");
+
+    function updateQueuedDirUI() {
+        dpadButtons.forEach((btn) => {
+            btn.classList.toggle("queued", btn.dataset.dir === santa.nextDir && gameState === "PLAYING");
+        });
+    }
+
+    function setQueuedDirection(dir) {
+        if (!DIRS[dir]) return;
+        santa.nextDir = dir;
+        updateQueuedDirUI();
+    }
+
+    function syncPauseUI() {
+        const isPaused = gameState === "PAUSED";
+        pauseOverlay.classList.toggle("hidden", !isPaused);
+        btnPause.textContent = isPaused ? "RESUME" : "PAUSE";
+        btnPause.classList.toggle("paused-active", isPaused);
+        btnMobilePause.classList.toggle("paused-active", isPaused);
+        mobilePauseIcon.textContent = isPaused ? "▶" : "❚❚";
+        mobilePauseLabel.textContent = isPaused ? "RESUME" : "PAUSE";
+        updateQueuedDirUI();
+    }
+
+    function togglePause() {
+        if (gameState === "PLAYING") {
+            gameState = "PAUSED";
+            syncPauseUI();
+        } else if (gameState === "PAUSED") {
+            gameState = "PLAYING";
+            syncPauseUI();
+        }
+    }
 
     function updateHUD() {
         hudSnow.textContent = `FLAKES: ${eatenSnowflakes}/${totalSnowflakes}`;
@@ -574,6 +674,7 @@ function resolveTargetCoordinates(includeFull = false) {
             dir: def.dir,
             speed: 66
         }));
+        updateQueuedDirUI();
     }
 
     function initGame() {
@@ -594,6 +695,7 @@ function resolveTargetCoordinates(includeFull = false) {
         resetPositions();
         updateHUD();
         updateCoordinateHUD(false);
+        syncPauseUI();
     }
 
     function isWalkable(col, row) {
@@ -622,7 +724,8 @@ function resolveTargetCoordinates(includeFull = false) {
         const prevY = entity.y - (curVec ? curVec.dy * speed * dt : 0);
         const crossedCenterX = (prevX - centerX) * (entity.x - centerX) <= 0;
         const crossedCenterY = (prevY - centerY) * (entity.y - centerY) <= 0;
-        const atCenter = distToCenter < 2.6 || (crossedCenterX && crossedCenterY && distToCenter < TILE * 0.6);
+        // Slightly wider turn forgiveness window (3.6) for smoother touch/mobile cornering
+        const atCenter = distToCenter < 3.6 || (crossedCenterX && crossedCenterY && distToCenter < TILE * 0.65);
 
         if (atCenter) {
             if (!isGhost) {
@@ -692,6 +795,9 @@ function resolveTargetCoordinates(includeFull = false) {
     }
 
     function update(dt) {
+        // Freeze everything while paused
+        if (gameState === "PAUSED") return;
+
         animTime += dt;
 
         for (let i = popups.length - 1; i >= 0; i--) {
@@ -732,6 +838,7 @@ function resolveTargetCoordinates(includeFull = false) {
                 // Victory check!
                 if (eatenSnowflakes >= totalSnowflakes) {
                     gameState = "VICTORY";
+                    syncPauseUI();
                     updateCoordinateHUD(true);
                     sfxVictoryCarols();
                     victoryCoords.textContent = resolveTargetCoordinates(true).fullText;
@@ -761,6 +868,7 @@ function resolveTargetCoordinates(includeFull = false) {
                     updateCoordinateHUD(false);
                     if (lives <= 0) {
                         gameState = "GAMEOVER";
+                        syncPauseUI();
                         gameoverOverlay.classList.remove("hidden");
                         return;
                     }
@@ -1120,52 +1228,115 @@ function resolveTargetCoordinates(includeFull = false) {
 
     window.addEventListener("resize", resizeCanvas);
 
-    // Keyboard Controls
+    // Keyboard Controls (movement + P/Escape pause toggle)
     window.addEventListener("keydown", (e) => {
         const k = e.key.toLowerCase();
-        if (k === "arrowup" || k === "w")    { santa.nextDir = "UP";    e.preventDefault(); }
-        if (k === "arrowdown" || k === "s")  { santa.nextDir = "DOWN";  e.preventDefault(); }
-        if (k === "arrowleft" || k === "a")  { santa.nextDir = "LEFT";  e.preventDefault(); }
-        if (k === "arrowright" || k === "d") { santa.nextDir = "RIGHT"; e.preventDefault(); }
+        if (k === "p" || k === "escape") {
+            if (gameState === "PLAYING" || gameState === "PAUSED") {
+                togglePause();
+                e.preventDefault();
+            }
+            return;
+        }
+        if (k === "arrowup" || k === "w")    { setQueuedDirection("UP");    e.preventDefault(); }
+        if (k === "arrowdown" || k === "s")  { setQueuedDirection("DOWN");  e.preventDefault(); }
+        if (k === "arrowleft" || k === "a")  { setQueuedDirection("LEFT");  e.preventDefault(); }
+        if (k === "arrowright" || k === "d") { setQueuedDirection("RIGHT"); e.preventDefault(); }
     });
 
-    // On-Screen D-Pad Controls
-    document.querySelectorAll(".dpad-btn").forEach((btn) => {
+    // Auto-pause when user switches browser tabs or minimizes
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden && gameState === "PLAYING") {
+            gameState = "PAUSED";
+            syncPauseUI();
+        }
+    });
+
+    // Swipe Controls on Document (swipe anywhere on screen, ignore buttons/overlays)
+    function isSwipeIgnoredTarget(target) {
+        if (!target || typeof target.closest !== "function") return false;
+        return Boolean(target.closest("button, .dpad-btn, .overlay:not(.hidden)"));
+    }
+
+    // On-Screen D-Pad Controls (pointerdown for zero-delay touch + mouse)
+    dpadButtons.forEach((btn) => {
         const dir = btn.dataset.dir;
         const handler = (e) => {
             e.preventDefault();
-            santa.nextDir = dir;
+            setQueuedDirection(dir);
+            btn.classList.add("active");
+            setTimeout(() => btn.classList.remove("active"), 120);
         };
-        btn.addEventListener("mousedown", handler);
+        btn.addEventListener("pointerdown", handler);
         btn.addEventListener("touchstart", handler, { passive: false });
     });
 
-    // Swipe Controls on Canvas
-    canvas.addEventListener("touchstart", (e) => {
-        if (e.touches.length > 0) {
-            touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    function startSwipe(x, y, target) {
+        if (gameState !== "PLAYING" || isSwipeIgnoredTarget(target)) {
+            touchStart = null;
+            return;
         }
+        touchStart = { x, y };
+    }
+
+    function moveSwipe(x, y, e) {
+        if (!touchStart || gameState !== "PLAYING") return;
+        if (e && e.cancelable) e.preventDefault();
+        const dx = x - touchStart.x;
+        const dy = y - touchStart.y;
+        if (Math.hypot(dx, dy) > 12) {
+            if (Math.abs(dx) > Math.abs(dy)) {
+                setQueuedDirection(dx > 0 ? "RIGHT" : "LEFT");
+            } else {
+                setQueuedDirection(dy > 0 ? "DOWN" : "UP");
+            }
+            touchStart = { x, y };
+        }
+    }
+
+    document.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 0) {
+            touchStart = null;
+            return;
+        }
+        startSwipe(e.touches[0].clientX, e.touches[0].clientY, e.target);
     }, { passive: true });
 
-    canvas.addEventListener("touchmove", (e) => {
-        if (!touchStart || e.touches.length === 0) return;
-        const dx = e.touches[0].clientX - touchStart.x;
-        const dy = e.touches[0].clientY - touchStart.y;
-        if (Math.hypot(dx, dy) > 14) {
-            if (Math.abs(dx) > Math.abs(dy)) {
-                santa.nextDir = dx > 0 ? "RIGHT" : "LEFT";
-            } else {
-                santa.nextDir = dy > 0 ? "DOWN" : "UP";
-            }
-            touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-        }
+    document.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 0) return;
+        moveSwipe(e.touches[0].clientX, e.touches[0].clientY, e);
+    }, { passive: false });
+
+    document.addEventListener("touchend", () => {
+        touchStart = null;
     }, { passive: true });
+
+    document.addEventListener("touchcancel", () => {
+        touchStart = null;
+    }, { passive: true });
+
+    // Pointer swipe fallback for desktop/trackpad/stylus testing
+    document.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch") return;
+        startSwipe(e.clientX, e.clientY, e.target);
+    });
+
+    document.addEventListener("pointermove", (e) => {
+        if (e.pointerType === "touch") return;
+        if (e.buttons !== 1) return;
+        moveSwipe(e.clientX, e.clientY, e);
+    });
+
+    document.addEventListener("pointerup", () => {
+        touchStart = null;
+    });
 
     // Overlay & HUD Buttons
     document.getElementById("btn-start").addEventListener("click", () => {
         startOverlay.classList.add("hidden");
         initGame();
         gameState = "PLAYING";
+        syncPauseUI();
         sfxPeppermint();
     });
 
@@ -1173,6 +1344,7 @@ function resolveTargetCoordinates(includeFull = false) {
         gameoverOverlay.classList.add("hidden");
         initGame();
         gameState = "PLAYING";
+        syncPauseUI();
         sfxPeppermint();
     });
 
@@ -1181,8 +1353,16 @@ function resolveTargetCoordinates(includeFull = false) {
         document.getElementById("copy-feedback").textContent = "";
         initGame();
         gameState = "PLAYING";
+        syncPauseUI();
         sfxPeppermint();
     });
+
+    btnPause.addEventListener("click", togglePause);
+    btnMobilePause.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        togglePause();
+    });
+    document.getElementById("btn-resume").addEventListener("click", togglePause);
 
     document.getElementById("btn-help").addEventListener("click", () => {
         document.getElementById("instructions-panel").classList.toggle("hidden");
