@@ -34,6 +34,15 @@
             overscroll-behavior: none;
         }
 
+        /* Main Arcade Cabinet */
+        #arcade-cabinet {
+            width: 100%;
+            max-width: 560px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
         /* Top Arcade HUD */
         .hud-header {
             width: 100%;
@@ -98,6 +107,7 @@
             position: relative;
             width: 100%;
             aspect-ratio: 19 / 17;
+            max-height: 60vh;
             background: #070d17;
             border: 2px solid #38b6ff;
             border-radius: 8px;
@@ -323,6 +333,21 @@
                 grid-template-columns: repeat(3, 54px);
                 grid-template-rows: repeat(3, 50px);
                 gap: 6px;
+            }
+        }
+
+        @media (min-width: 768px) {
+            body {
+                justify-content: center;
+            }
+            .dpad {
+                grid-template-columns: repeat(3, 46px);
+                grid-template-rows: repeat(3, 42px);
+                gap: 6px;
+            }
+            .btn-thumb-pause {
+                padding: 12px 12px;
+                min-height: 46px;
             }
         }
     </style>
