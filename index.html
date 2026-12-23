@@ -351,7 +351,7 @@
             <h2 style="color:#ff4747; text-shadow: 2px 2px #27ae60;">COOL CREW ARCADE<br><span style="color:#ffd166; font-size:0.78em;">NORTH POLE MAZE</span></h2>
             <p>
                 GUIDE <span style="color:#ffd166;">SANTA PAC-MAN</span> THROUGH THE ICY MAZE TO EAT EVERY <span style="color:#7ee8fa;">SNOWFLAKE</span>!<br><br>
-                CHOMP <span style="color:#ff6b6b;">PEPPERMINT CANDIES</span> TO TURN THE <span style="color:#5ce68a;">GRINCHES</span> INTO FROZEN SNOWMEN!<br><br>
+                CHOMP <span style="color:#ff6b6b;">PEPPERMINT CANDIES</span> TO TURN THE <span style="color:#5ce68a;">GRINCHES</span> INTO <span style="color:#7ee8fa;">SNOWMEN</span> YOU CAN CHASE!<br><br>
                 <span style="color:#7ee8fa;">MOBILE TIP:</span> SWIPE ANYWHERE ON THE SCREEN OR USE THE D-PAD!
             </p>
             <button class="btn-arcade" id="btn-start">PLAY HOLIDAY MAZE</button>
@@ -362,6 +362,13 @@
             <h2 style="color:#ffd166; text-shadow: 2px 2px #1f3557;">PAUSED</h2>
             <p>TAKE A BREAK! PRESS <span style="color:#5ce68a;">RESUME</span>, <span style="color:#7ee8fa;">P</span>, OR <span style="color:#7ee8fa;">ESC</span> TO CONTINUE.</p>
             <button class="btn-arcade btn-copy" id="btn-resume">RESUME</button>
+        </div>
+
+        <!-- Between-Lives Ready Overlay -->
+        <div class="overlay hidden" id="life-lost-overlay">
+            <h2 style="color:#ffd166; text-shadow: 2px 2px #4f0808;">OUCH!<br>CAUGHT BY A GRINCH!</h2>
+            <p id="life-lost-text">SANTA HAS 2 LIVES LEFT. TAKE A BREATH!</p>
+            <button class="btn-arcade btn-copy" id="btn-continue-life">CONTINUE</button>
         </div>
 
         <!-- Victory Screen Overlay -->
@@ -392,7 +399,7 @@
 
     <!-- Collapsible Instructions -->
     <div id="instructions-panel">
-        <span style="color:#ffd166;">CONTROLS:</span> Steer with <span style="color:#7ee8fa;">Arrow Keys / WASD</span>, the <span style="color:#7ee8fa;">D-Pad</span>, or <span style="color:#7ee8fa;">Swipe anywhere on screen</span>. Press <span style="color:#7ee8fa;">P / Esc</span> or the <span style="color:#7ee8fa;">Pause</span> button to pause. Eat glowing <span style="color:#ff6b6b;">Peppermint Swirls</span> in the corners to temporarily freeze the 4 Christmas spirits so you can chomp them for bonus points!
+        <span style="color:#ffd166;">CONTROLS:</span> Steer with <span style="color:#7ee8fa;">Arrow Keys / WASD</span>, the <span style="color:#7ee8fa;">D-Pad</span>, or <span style="color:#7ee8fa;">Swipe anywhere on screen</span>. Press <span style="color:#7ee8fa;">P / Esc</span> or the <span style="color:#7ee8fa;">Pause</span> button to pause. Eat glowing <span style="color:#ff6b6b;">Peppermint Swirls</span> in the corners to temporarily turn the 4 Christmas spirits into slowed snowmen so you can chomp them for bonus points!
     </div>
 
     <!-- On-Screen Touch / Mouse Controls -->
@@ -511,7 +518,9 @@ function resolveTargetCoordinates(includeFull = false) {
     let totalSnowflakes = 0;
     let eatenSnowflakes = 0;
     let lives = 3;
-    let gameState = "START"; // START, PLAYING, PAUSED, VICTORY, GAMEOVER
+    let gameState = "START"; // START, PLAYING, PAUSED, DYING, READY, VICTORY, GAMEOVER
+    let deathTimer = 0;
+    const DEATH_DURATION = 1.25;
     let frightTimer = 0;
     let soundEnabled = true;
     let animTime = 0;
@@ -606,6 +615,8 @@ function resolveTargetCoordinates(includeFull = false) {
 
     const startOverlay = document.getElementById("start-overlay");
     const pauseOverlay = document.getElementById("pause-overlay");
+    const lifeLostOverlay = document.getElementById("life-lost-overlay");
+    const lifeLostText = document.getElementById("life-lost-text");
     const victoryOverlay = document.getElementById("victory-overlay");
     const gameoverOverlay = document.getElementById("gameover-overlay");
 
@@ -682,6 +693,7 @@ function resolveTargetCoordinates(includeFull = false) {
         totalSnowflakes = 0;
         eatenSnowflakes = 0;
         lives = 3;
+        deathTimer = 0;
         popups = [];
 
         for (let r = 0; r < ROWS; r++) {
@@ -796,7 +808,7 @@ function resolveTargetCoordinates(includeFull = false) {
 
     function update(dt) {
         // Freeze everything while paused
-        if (gameState === "PAUSED") return;
+        if (gameState === "PAUSED" || gameState === "READY") return;
 
         animTime += dt;
 
@@ -804,6 +816,25 @@ function resolveTargetCoordinates(includeFull = false) {
             popups[i].y -= 22 * dt;
             popups[i].life -= dt;
             if (popups[i].life <= 0) popups.splice(i, 1);
+        }
+
+        // Death animation pause before showing Continue or Game Over
+        if (gameState === "DYING") {
+            deathTimer -= dt;
+            if (deathTimer <= 0) {
+                if (lives <= 0) {
+                    gameState = "GAMEOVER";
+                    syncPauseUI();
+                    gameoverOverlay.classList.remove("hidden");
+                } else {
+                    resetPositions();
+                    gameState = "READY";
+                    syncPauseUI();
+                    lifeLostText.textContent = `SANTA HAS ${lives} ${lives === 1 ? "LIFE" : "LIVES"} LEFT. READY TO GO AGAIN?`;
+                    lifeLostOverlay.classList.remove("hidden");
+                }
+            }
+            return;
         }
 
         if (gameState !== "PLAYING") return;
@@ -866,13 +897,9 @@ function resolveTargetCoordinates(includeFull = false) {
                     lives--;
                     updateHUD();
                     updateCoordinateHUD(false);
-                    if (lives <= 0) {
-                        gameState = "GAMEOVER";
-                        syncPauseUI();
-                        gameoverOverlay.classList.remove("hidden");
-                        return;
-                    }
-                    resetPositions();
+                    gameState = "DYING";
+                    deathTimer = DEATH_DURATION;
+                    updateQueuedDirUI();
                     return;
                 }
             }
@@ -887,6 +914,71 @@ function resolveTargetCoordinates(includeFull = false) {
         const cx = santa.x;
         const cy = santa.y;
         const r = 8.4;
+
+        // Swirling snow-puff death animation
+        if (gameState === "DYING") {
+            const p = Math.min(1, Math.max(0, 1 - deathTimer / DEATH_DURATION)); // 0 -> 1
+            ctx.save();
+            ctx.translate(cx, cy);
+
+            // Phase 1 (0 -> 0.65): spin & shrink Santa with a frosty ring
+            if (p < 0.65) {
+                const sp = p / 0.65;
+                const scale = 1 - sp * 0.85;
+                const spin = sp * Math.PI * 5;
+
+                // Expanding icy shockwave ring
+                ctx.strokeStyle = `rgba(126, 232, 250, ${1 - sp})`;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, r * (0.9 + sp * 1.4), 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.save();
+                ctx.rotate(spin);
+                ctx.scale(scale, scale);
+                ctx.fillStyle = "#ffd166";
+                ctx.strokeStyle = "#5c3a00";
+                ctx.lineWidth = 1.1;
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Red Santa hat spinning with him
+                ctx.fillStyle = "#e62e2d";
+                ctx.beginPath();
+                ctx.moveTo(-5.4, -r + 1);
+                ctx.lineTo(5.4, -r + 1);
+                ctx.lineTo(0, -r - 6);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Phase 2 (0.45 -> 1): swirling snowflake burst
+            if (p > 0.45) {
+                const bp = (p - 0.45) / 0.55;
+                const alpha = 1 - bp;
+                ctx.globalAlpha = alpha;
+                const flakes = 6;
+                for (let i = 0; i < flakes; i++) {
+                    const ang = (i * Math.PI * 2) / flakes + bp * 1.6;
+                    const dist = 3 + bp * 18;
+                    const fx = Math.cos(ang) * dist;
+                    const fy = Math.sin(ang) * dist;
+                    ctx.fillStyle = i % 2 === 0 ? "#7ee8fa" : "#ffffff";
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, 2.2 * (1 - bp * 0.5), 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+            }
+
+            ctx.restore();
+            return;
+        }
+
         const dirInfo = DIRS[santa.dir] || DIRS.RIGHT;
         // Clamp mouth angle so Pac-Man always keeps a full, recognizable circular body
         const mouthHalfAngle = (0.14 + Math.abs(Math.sin(santa.mouthPhase)) * 0.18) * Math.PI;
@@ -1073,25 +1165,30 @@ function resolveTargetCoordinates(includeFull = false) {
 
     /**
      * Draws a Grinch enemy (or a frozen snowman when frightened by a Peppermint).
+     * Flashes rapidly when the power-up is about to expire (<= 2.5s left).
      */
     function drawChristmasSpirit(sp) {
         const cx = sp.x;
         const cy = sp.y;
         const r = 7.8;
         const isFrightened = frightTimer > 0;
+        const isEndingSoon = isFrightened && frightTimer <= 2.5;
+        // Flash faster as frightTimer approaches 0
+        const flashRate = frightTimer <= 1.0 ? 22 : 12;
+        const showAsSnowman = isFrightened && (!isEndingSoon || Math.floor(animTime * flashRate) % 2 === 0);
         const wobble = Math.sin(animTime * 12 + cx) * 1.1;
 
         ctx.save();
         ctx.translate(cx, cy);
 
-        if (isFrightened) {
+        if (showAsSnowman) {
             // Frozen snowman form during Peppermint power-up
-            ctx.fillStyle = "#e6f7ff";
+            ctx.fillStyle = isEndingSoon ? "#ffe8e8" : "#e6f7ff";
             ctx.beginPath();
             ctx.arc(0, 1.5, r * 0.92, 0, Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = "#38b6ff";
-            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = isEndingSoon ? "#ff4747" : "#38b6ff";
+            ctx.lineWidth = isEndingSoon ? 1.8 : 1.4;
             ctx.stroke();
 
             // Carrot nose & blue eyes
@@ -1201,6 +1298,12 @@ function resolveTargetCoordinates(includeFull = false) {
             }
         }
 
+        // Festive Christmas tree in the center of the maze (row 8, col 9)
+        drawCenterChristmasTree(9 * TILE + TILE / 2, 8 * TILE + TILE / 2);
+
+        // Twinkling Christmas lights around the outer border walls
+        drawBorderChristmasLights();
+
         // Draw Grinches & Santa Pac-Man
         for (const sp of spirits) {
             drawChristmasSpirit(sp);
@@ -1218,6 +1321,153 @@ function resolveTargetCoordinates(includeFull = false) {
         ctx.restore();
     }
 
+    /**
+     * Draws a small glowing Christmas tree in the center corridor of the maze.
+     */
+    function drawCenterChristmasTree(cx, cy) {
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Soft holiday glow behind the tree
+        const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, 14);
+        glow.addColorStop(0, "rgba(255, 209, 102, 0.28)");
+        glow.addColorStop(1, "rgba(255, 209, 102, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tree trunk
+        ctx.fillStyle = "#8d5524";
+        ctx.fillRect(-1.8, 5.2, 3.6, 4.2);
+
+        // 3 layered evergreen tiers
+        ctx.fillStyle = "#1e8449";
+        ctx.beginPath();
+        ctx.moveTo(0, -10.5);
+        ctx.lineTo(-5.8, -3.5);
+        ctx.lineTo(5.8, -3.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#27ae60";
+        ctx.beginPath();
+        ctx.moveTo(0, -6.5);
+        ctx.lineTo(-7.2, 1.5);
+        ctx.lineTo(7.2, 1.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#2ecc71";
+        ctx.beginPath();
+        ctx.moveTo(0, -2.5);
+        ctx.lineTo(-8.4, 6.2);
+        ctx.lineTo(8.4, 6.2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Twinkling ornaments
+        const ornaments = [
+            { x: -2.6, y: -1.5, color: "#ff4747" },
+            { x:  2.8, y: -0.5, color: "#ffd166" },
+            { x: -4.2, y:  3.8, color: "#38b6ff" },
+            { x:  0.4, y:  3.2, color: "#ff4747" },
+            { x:  4.6, y:  4.2, color: "#ffd166" }
+        ];
+        ornaments.forEach((o, i) => {
+            const twinkle = 0.65 + 0.35 * Math.sin(animTime * 5 + i * 1.4);
+            ctx.globalAlpha = twinkle;
+            ctx.fillStyle = o.color;
+            ctx.beginPath();
+            ctx.arc(o.x, o.y, 1.25, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Top star
+        const starPulse = 1 + Math.sin(animTime * 6) * 0.15;
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.arc(0, -11.2, 2.1 * starPulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    /**
+     * Draws animated twinkling Christmas string lights connected by a wire
+     * along the maze border.
+     */
+    function drawBorderChristmasLights() {
+        const colors = ["#ff4747", "#2ecc71", "#ffffff"];
+        const phase = Math.floor(animTime * 3);
+
+        // Draw connecting dark-green light string wire around the border
+        // (leaving row 8 open for the side wrap-around tunnels)
+        const topY = TILE / 2;
+        const botY = (ROWS - 1) * TILE + TILE / 2;
+        const leftX = TILE / 2;
+        const rightX = (COLS - 1) * TILE + TILE / 2;
+
+        ctx.save();
+        ctx.strokeStyle = "#194d2e";
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        // Top wire & upper side wires (down to row 7)
+        ctx.beginPath();
+        ctx.moveTo(leftX, 7 * TILE + TILE / 2);
+        ctx.lineTo(leftX, topY);
+        ctx.lineTo(rightX, topY);
+        ctx.lineTo(rightX, 7 * TILE + TILE / 2);
+        ctx.stroke();
+
+        // Bottom wire & lower side wires (up to row 9)
+        ctx.beginPath();
+        ctx.moveTo(leftX, 9 * TILE + TILE / 2);
+        ctx.lineTo(leftX, botY);
+        ctx.lineTo(rightX, botY);
+        ctx.lineTo(rightX, 9 * TILE + TILE / 2);
+        ctx.stroke();
+        ctx.restore();
+
+        let idx = 0;
+        const drawBulb = (x, y) => {
+            const c = colors[(idx + phase) % colors.length];
+            const glowAlpha = 0.45 + 0.35 * Math.sin(animTime * 5 + idx * 0.9);
+
+            ctx.save();
+            ctx.fillStyle = c;
+            ctx.globalAlpha = glowAlpha;
+            ctx.beginPath();
+            ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.globalAlpha = 1;
+            ctx.beginPath();
+            ctx.arc(x, y, 2.0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            idx++;
+        };
+
+        // Top & bottom borders
+        for (let c = 0; c < COLS; c++) {
+            drawBulb(c * TILE + TILE / 2, topY);
+        }
+        for (let c = 0; c < COLS; c++) {
+            drawBulb(c * TILE + TILE / 2, botY);
+        }
+        // Left & right borders (skip side tunnel row 8)
+        for (let r = 1; r < ROWS - 1; r++) {
+            if (r === 8) continue;
+            drawBulb(leftX, r * TILE + TILE / 2);
+            drawBulb(rightX, r * TILE + TILE / 2);
+        }
+    }
+
     function resizeCanvas() {
         const wrapper = document.getElementById("canvas-wrapper");
         const rect = wrapper.getBoundingClientRect();
@@ -1228,9 +1478,17 @@ function resolveTargetCoordinates(includeFull = false) {
 
     window.addEventListener("resize", resizeCanvas);
 
-    // Keyboard Controls (movement + P/Escape pause toggle)
+    // Keyboard Controls (movement + P/Escape pause toggle + Space/Enter to continue)
     window.addEventListener("keydown", (e) => {
         const k = e.key.toLowerCase();
+        if (gameState === "READY" && (k === " " || k === "enter")) {
+            lifeLostOverlay.classList.add("hidden");
+            gameState = "PLAYING";
+            syncPauseUI();
+            sfxPeppermint();
+            e.preventDefault();
+            return;
+        }
         if (k === "p" || k === "escape") {
             if (gameState === "PLAYING" || gameState === "PAUSED") {
                 togglePause();
@@ -1334,6 +1592,23 @@ function resolveTargetCoordinates(includeFull = false) {
     // Overlay & HUD Buttons
     document.getElementById("btn-start").addEventListener("click", () => {
         startOverlay.classList.add("hidden");
+        lifeLostOverlay.classList.add("hidden");
+        initGame();
+        gameState = "PLAYING";
+        syncPauseUI();
+        sfxPeppermint();
+    });
+
+    document.getElementById("btn-continue-life").addEventListener("click", () => {
+        lifeLostOverlay.classList.add("hidden");
+        gameState = "PLAYING";
+        syncPauseUI();
+        sfxPeppermint();
+    });
+
+    document.getElementById("btn-retry").addEventListener("click", () => {
+        gameoverOverlay.classList.add("hidden");
+        lifeLostOverlay.classList.add("hidden");
         initGame();
         gameState = "PLAYING";
         syncPauseUI();
