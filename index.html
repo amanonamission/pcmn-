@@ -980,8 +980,8 @@ function resolveTargetCoordinates(includeFull = false) {
         }
 
         const dirInfo = DIRS[santa.dir] || DIRS.RIGHT;
-        // Clamp mouth angle so Pac-Man always keeps a full, recognizable circular body
-        const mouthHalfAngle = (0.14 + Math.abs(Math.sin(santa.mouthPhase)) * 0.18) * Math.PI;
+        // Classic chomping animation: mouth closes completely (0) and opens wide again
+        const mouthHalfAngle = Math.abs(Math.sin(santa.mouthPhase)) * 0.28 * Math.PI;
 
         ctx.save();
         ctx.translate(cx, cy);
@@ -991,9 +991,13 @@ function resolveTargetCoordinates(includeFull = false) {
         ctx.strokeStyle = "#5c3a00";
         ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, r, dirInfo.angle + mouthHalfAngle, dirInfo.angle + Math.PI * 2 - mouthHalfAngle);
-        ctx.closePath();
+        if (mouthHalfAngle < 0.02) {
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+        } else {
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, r, dirInfo.angle + mouthHalfAngle, dirInfo.angle + Math.PI * 2 - mouthHalfAngle);
+            ctx.closePath();
+        }
         ctx.fill();
         ctx.stroke();
 
